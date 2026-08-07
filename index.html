@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gallery</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  /* ===== Mellow Yellow (default) ===== */
+  --bg:#FFFDF7; --surface:#FFFFFF; --surface2:#FFF8E6; --border:#EDE3C8;
+  --text:#1E1B12; --text-dim:#6B6353; --accent:#F2B705; --accent-ink:#1E1B12;
+  --danger:#D64545; --success:#2E9E5B; --warn:#D68B10;
+  --shadow:0 4px 18px rgba(30,27,18,0.08);
+  --radius:16px;
+}
+[data-theme="titanium"]{
+  --bg:#0F1113; --surface:#181B1E; --surface2:#1F2327; --border:#2A2F34;
+  --text:#EDEFF1; --text-dim:#8B94A0; --accent:#3DD6F5; --accent-ink:#04262D;
+  --danger:#FF5C5C; --success:#3FDB86; --warn:#F5B93D;
+  --shadow:0 4px 22px rgba(0,0,0,0.4);
+}
+[data-theme="crimson"]{
+  --bg:#120A0C; --surface:#1C1114; --surface2:#25151A; --border:#3A1E24;
+  --text:#F5E9EA; --text-dim:#A98A8F; --accent:#D4AF37; --accent-ink:#2A1300;
+  --danger:#FF6161; --success:#4CC583; --warn:#E0A93A;
+  --shadow:0 4px 22px rgba(0,0,0,0.5);
+}
+[data-mode="dark"]:not([data-theme]){
+  --bg:#111214; --surface:#1A1C1F; --surface2:#212327; --border:#2C2E33;
+  --text:#EDEFF1; --text-dim:#8B94A0;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; height:100vh; transition:background .3s,color .3s;}
+
+/* ===================== DECOY SCREEN ===================== */
+#decoy{position:fixed; inset:0; background:#000; display:flex; align-items:center; justify-content:center; z-index:9999; flex-direction:column;}
+#decoy img{max-width:100%; max-height:78vh; object-fit:contain; -webkit-user-select:none; user-select:none;}
+#decoy .cap{color:#aaa; font-size:13px; margin-top:14px; letter-spacing:.5px;}
+#decoy .tapzone{position:absolute; width:90px; height:90px; border-radius:50%; /* invisible tap target over the dog's eye */}
+#decoy .dots{position:absolute; bottom:24px; display:flex; gap:8px;}
+#decoy .dots span{width:6px; height:6px; border-radius:50%; background:#333; transition:.2s;}
+#decoy .dots span.on{background:#F2B705;}
+
+/* ===================== APP SHELL ===================== */
+#app{display:none; height:100vh; flex-direction:column;}
+#app.show{display:flex;}
+header{display:flex; align-items:center; justify-content:space-between; padding:12px 18px; background:var(--surface); border-bottom:1px solid var(--border); box-shadow:var(--shadow); z-index:10;}
+header h1{font-size:17px; font-weight:700; letter-spacing:-.2px;}
+header h1 span{color:var(--accent);}
+.hdr-actions{display:flex; gap:8px; align-items:center;}
+.icon-btn{width:36px; height:36px; border-radius:10px; background:var(--surface2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text); font-size:16px; position:relative;}
+.icon-btn:active{transform:scale(.94);}
+.badge{position:absolute; top:-4px; right:-4px; background:var(--danger); color:#fff; font-size:10px; font-weight:700; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center;}
+
+main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
+.tabs{display:flex; background:var(--surface); border-bottom:1px solid var(--border);}
+.tab{flex:1; text-align:center; padding:12px 0; font-size:13px; font-weight:600; color:var(--text-dim); cursor:pointer; border-bottom:2px solid transparent;}
+.tab.active{color:var(--accent-ink); background:var(--accent); border-radius:0;}
+[data-theme="titanium"] .tab.active, [data-theme="crimson"] .tab.active{color:var(--accent-ink);}
+
+.view{flex:1; overflow-y:auto; padding:14px; display:none;}
+.view.active{display:block;}
+
+/* Lead cards */
+.lead-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:10px; box-shadow:var(--shadow); cursor:pointer;}
+.lead-top{display:flex; justify-content:space-between; align-items:flex-start;}
+.lead-name{font-weight:700; font-size:15px;}
+.lead-meta{font-size:12px; color:var(--text-dim); margin-top:2px;}
+.status-chip{font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; text-transform:capitalize; white-space:nowrap;}
+.status-hot{background:#FFE1E1; color:#B02525;}
+.status-warm{background:#FFEFD0; color:#A9700B;}
+.status-cold{background:#E3F1FF; color:#1D5FA0;}
+.status-hold{background:#EFEFEF; color:#555;}
+.status-booked{background:#DDF6E4; color:#1A7A3D;}
+.status-cancelled{background:#F1D9D9; color:#8A2A2A;}
+[data-theme="titanium"] .status-hot,[data-theme="crimson"] .status-hot{background:#3A1414; color:#FF8B8B;}
+[data-theme="titanium"] .status-warm,[data-theme="crimson"] .status-warm{background:#3A2C10; color:#F5C25A;}
+[data-theme="titanium"] .status-cold,[data-theme="crimson"] .status-cold{background:#0F2A38; color:#7FD4F5;}
+[data-theme="titanium"] .status-hold,[data-theme="crimson"] .status-hold{background:#2A2A2A; color:#BBB;}
+[data-theme="titanium"] .status-booked,[data-theme="crimson"] .status-booked{background:#0F3320; color:#5EE39A;}
+[data-theme="titanium"] .status-cancelled,[data-theme="crimson"] .status-cancelled{background:#3A1414; color:#FF8B8B;}
+.lead-remark{font-size:12.5px; color:var(--text-dim); margin-top:8px; line-height:1.4;}
+.lead-foot{display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:11px; color:var(--text-dim);}
+.payout-tag{font-weight:700; color:var(--success);}
+
+.fab{position:fixed; right:18px; bottom:18px; width:54px; height:54px; border-radius:50%; background:var(--accent); color:var(--accent-ink); border:none; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.25); cursor:pointer; z-index:20;}
+.fab:active{transform:scale(.92);}
+
+/* Modal */
+.modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:flex-end; justify-content:center; z-index:100;}
+.modal-backdrop.show{display:flex;}
+.modal{background:var(--surface); width:100%; max-width:520px; border-radius:20px 20px 0 0; padding:20px; max-height:85vh; overflow-y:auto; animation:slideup .25s ease;}
+@keyframes slideup{from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+.modal h2{font-size:16px; margin-bottom:14px;}
+.field{margin-bottom:12px;}
+.field label{font-size:12px; font-weight:600; color:var(--text-dim); display:block; margin-bottom:6px;}
+.field input, .field select, .field textarea{width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:14px; font-family:inherit;}
+.field textarea{resize:vertical; min-height:60px;}
+.row2{display:flex; gap:10px;}
+.row2 .field{flex:1;}
+.btn-primary{width:100%; padding:13px; border-radius:12px; background:var(--accent); color:var(--accent-ink); border:none; font-weight:700; font-size:14.5px; cursor:pointer; margin-top:6px;}
+.btn-primary:active{transform:scale(.98);}
+.btn-secondary{width:100%; padding:13px; border-radius:12px; background:transparent; color:var(--text-dim); border:1px solid var(--border); font-weight:600; font-size:14px; cursor:pointer; margin-top:8px;}
+
+/* Chat */
+#chatList .chat-row{display:flex; gap:12px; align-items:center; padding:12px 6px; border-bottom:1px solid var(--border); cursor:pointer;}
+.avatar{width:42px; height:42px; border-radius:50%; background:var(--accent); color:var(--accent-ink); display:flex; align-items:center; justify-content:center; font-weight:700; flex-shrink:0;}
+.chat-info{flex:1; min-width:0;}
+.chat-info .cn{font-weight:700; font-size:14px;}
+.chat-info .cm{font-size:12.5px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.chat-time{font-size:11px; color:var(--text-dim);}
+
+#threadView{display:none; position:fixed; inset:0; background:var(--bg); z-index:200; flex-direction:column;}
+#threadView.show{display:flex;}
+.thread-hdr{display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--surface); border-bottom:1px solid var(--border);}
+.thread-msgs{flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px;}
+.msg{max-width:75%; padding:9px 13px; border-radius:16px; font-size:14px; line-height:1.4;}
+.msg.me{align-self:flex-end; background:var(--accent); color:var(--accent-ink); border-bottom-right-radius:4px;}
+.msg.them{align-self:flex-start; background:var(--surface2); border:1px solid var(--border); border-bottom-left-radius:4px;}
+.thread-input{display:flex; gap:8px; padding:10px; background:var(--surface); border-top:1px solid var(--border);}
+.thread-input input{flex:1; padding:11px 14px; border-radius:22px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:14px;}
+.thread-input button{width:42px; height:42px; border-radius:50%; background:var(--accent); color:var(--accent-ink); border:none; font-size:16px; cursor:pointer;}
+
+/* Settings */
+.settings-row{display:flex; justify-content:space-between; align-items:center; padding:14px 4px; border-bottom:1px solid var(--border);}
+.settings-row .lbl{font-size:14px; font-weight:600;}
+.theme-swatches{display:flex; gap:10px;}
+.swatch{width:34px; height:34px; border-radius:50%; cursor:pointer; border:2px solid transparent;}
+.swatch.active{border-color:var(--text);}
+.sw-yellow{background:linear-gradient(135deg,#F2B705,#FFFDF7);}
+.sw-titanium{background:linear-gradient(135deg,#3DD6F5,#0F1113);}
+.sw-crimson{background:linear-gradient(135deg,#D4AF37,#120A0C);}
+.role-pill{font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; background:var(--surface2); border:1px solid var(--border);}
+
+.empty{text-align:center; color:var(--text-dim); font-size:13px; padding:40px 20px;}
+.toast{position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 18px; border-radius:12px; font-size:13px; font-weight:600; z-index:500; opacity:0; transition:opacity .3s; pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- ===================== DECOY / LOCK SCREEN ===================== -->
+<div id="decoy">
+  <img id="decoyImg" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23222'/%3E%3Cellipse cx='200' cy='250' rx='120' ry='100' fill='%23A0764B'/%3E%3Cellipse cx='140' cy='160' rx='40' ry='70' fill='%23A0764B'/%3E%3Cellipse cx='260' cy='160' rx='40' ry='70' fill='%23A0764B'/%3E%3Ccircle cx='200' cy='220' r='75' fill='%23C79A63'/%3E%3Ccircle cx='175' cy='205' r='9' fill='%231a1a1a' id='eyeTarget'/%3E%3Ccircle cx='225' cy='205' r='9' fill='%231a1a1a'/%3E%3Cellipse cx='200' cy='240' rx='14' ry='10' fill='%231a1a1a'/%3E%3Cpath d='M200 250 Q180 270 165 260 M200 250 Q220 270 235 260' stroke='%231a1a1a' stroke-width='4' fill='none'/%3E%3C/svg%3E" draggable="false">
+  <div class="cap">Gallery — 1 of 1</div>
+  <div class="tapzone" id="tapZone" style="left:calc(50% - 45px); top:calc(50% - 140px);"></div>
+  <div class="dots" id="tapDots"><span></span><span></span><span></span><span></span><span></span></div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app">
+  <header>
+    <h1>Property<span>Connect</span></h1>
+    <div class="hdr-actions">
+      <button class="icon-btn" onclick="openView('settings')">⚙️</button>
+      <button class="icon-btn" id="notifBtn">🔔<span class="badge" id="notifBadge" style="display:none">0</span></button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="leads" onclick="switchTab('leads')">Leads</div>
+    <div class="tab" data-tab="chats" onclick="switchTab('chats')">Chats</div>
+    <div class="tab" data-tab="settings" onclick="switchTab('settings')">Settings</div>
+  </div>
+
+  <main>
+    <div class="view active" id="view-leads">
+      <div id="leadsList"><div class="empty">No leads yet. Tap + to add one.</div></div>
+    </div>
+
+    <div class="view" id="view-chats">
+      <div id="chatList"><div class="empty">Chats open automatically when you tap a lead.</div></div>
+    </div>
+
+    <div class="view" id="view-settings">
+      <div class="settings-row">
+        <div class="lbl">Your name</div>
+        <input id="userNameInput" placeholder="e.g. Rohit" style="max-width:140px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface2); color:var(--text);">
+      </div>
+      <div class="settings-row">
+        <div class="lbl">Role</div>
+        <span class="role-pill" id="rolePill">User</span>
+      </div>
+      <div class="settings-row">
+        <div class="lbl">Dark mode</div>
+        <input type="checkbox" id="darkToggle" style="width:20px; height:20px;">
+      </div>
+      <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:10px;">
+        <div class="lbl">Theme</div>
+        <div class="theme-swatches">
+          <div class="swatch sw-yellow active" onclick="setTheme('')"></div>
+          <div class="swatch sw-titanium" onclick="setTheme('titanium')"></div>
+          <div class="swatch sw-crimson" onclick="setTheme('crimson')"></div>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="lbl">Firebase status</div>
+        <span class="role-pill" id="fbStatus">Not connected</span>
+      </div>
+    </div>
+  </main>
+
+  <button class="fab" id="addLeadFab" onclick="openLeadModal()">+</button>
+</div>
+
+<!-- ===================== ADD/EDIT LEAD MODAL ===================== -->
+<div class="modal-backdrop" id="leadModalBackdrop">
+  <div class="modal">
+    <h2 id="leadModalTitle">New Lead</h2>
+    <div class="field"><label>Customer name</label><input id="fName" placeholder="Full name"></div>
+    <div class="row2">
+      <div class="field"><label>Number</label><input id="fNumber" placeholder="10-digit mobile" inputmode="numeric"></div>
+      <div class="field"><label>BHK</label>
+        <select id="fBhk"><option>1 BHK</option><option>2 BHK</option><option>3 BHK</option><option>4 BHK</option><option>Commercial</option><option>Other</option></select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Status</label>
+        <select id="fStatus"><option value="hot">Hot</option><option value="warm">Warm</option><option value="cold">Cold</option><option value="hold">Hold</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option></select>
+      </div>
+      <div class="field"><label>Payout received?</label>
+        <select id="fPayout"><option value="no">No</option><option value="yes">Yes</option></select>
+      </div>
+    </div>
+    <div class="field"><label>Remark</label><textarea id="fRemark" placeholder="Notes about this lead..."></textarea></div>
+    <button class="btn-primary" onclick="saveLead()">Save lead</button>
+    <button class="btn-secondary" onclick="closeLeadModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- ===================== CHAT THREAD ===================== -->
+<div id="threadView">
+  <div class="thread-hdr">
+    <button class="icon-btn" onclick="closeThread()">←</button>
+    <div>
+      <div style="font-weight:700; font-size:14.5px;" id="threadName">Lead</div>
+      <div style="font-size:11.5px; color:var(--text-dim);" id="threadMeta">—</div>
+    </div>
+  </div>
+  <div class="thread-msgs" id="threadMsgs"></div>
+  <div class="thread-input">
+    <input id="msgInput" placeholder="Message" onkeydown="if(event.key==='Enter')sendMsg()">
+    <button onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Firebase (compat build — swap in your project config below) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<script>
+/* =====================================================================
+   PropBillion Connect — Phase 1 (Lead CRM + real-time chat + notifications)
+   Video/audio calling is NOT in this build — see build notes at bottom.
+   ===================================================================== */
+
+// ---------- 1. FIREBASE CONFIG (fill this in before deploying) ----------
+const firebaseConfig = {
+  apiKey: "AIzaSyBorMlqcTI6_SepR3I38uk_A-TxgO0xw1M",
+  authDomain: "eleven-eleven-822b9.firebaseapp.com",
+  projectId: "eleven-eleven-822b9",
+  storageBucket: "eleven-eleven-822b9.firebasestorage.app",
+  messagingSenderId: "784447846829",
+  appId: "1:784447846829:web:dbcae42538e05e36c94924"
+};
+
+let db = null, auth = null, uid = null, fbReady = false;
+let localMode = false; // true if Firebase isn't configured — falls back to localStorage so the UI is fully testable offline
+
+function initFirebase(){
+  try{
+    if(firebaseConfig.apiKey === "YOUR_API_KEY"){ throw new Error("not configured"); }
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    auth = firebase.auth();
+    auth.signInAnonymously().then(cred=>{
+      uid = cred.user ? cred.user.uid : ('local-'+Date.now());
+      fbReady = true;
+      document.getElementById('fbStatus').textContent = 'Connected';
+      startLeadsListener();
+    }).catch(()=>{ enableLocalMode(); });
+  }catch(e){
+    enableLocalMode();
+  }
+}
+
+function enableLocalMode(){
+  localMode = true;
+  uid = localStorage.getItem('pc_uid') || ('local-'+Math.random().toString(36).slice(2,9));
+  localStorage.setItem('pc_uid', uid);
+  document.getElementById('fbStatus').textContent = 'Local mode (no Firebase config)';
+  loadLocalLeads();
+}
+
+// ---------- 2. STATE ----------
+let leads = [];        // {id,name,number,bhk,status,payout,remark,createdBy,createdAt}
+let currentTab = 'leads';
+let userName = localStorage.getItem('pc_name') || '';
+let userRole = localStorage.getItem('pc_role') || 'user'; // 'admin' | 'user' — set 'admin' manually in localStorage for now
+let activeLead = null;
+let seenNotifCount = parseInt(localStorage.getItem('pc_seen') || '0');
+let editingLeadId = null;
+
+// ---------- 3. DECOY UNLOCK ----------
+let tapCount = 0;
+const tapZone = document.getElementById('tapZone');
+const dots = document.querySelectorAll('#tapDots span');
+tapZone.addEventListener('click', ()=>{
+  tapCount++;
+  if(dots[tapCount-1]) dots[tapCount-1].classList.add('on');
+  if(tapCount >= 5){
+    document.getElementById('decoy').style.display = 'none';
+    document.getElementById('app').classList.add('show');
+    boot();
+  }
+});
+// reset dots if user pauses too long (extra obscurity, resets after 2.5s idle)
+let tapResetTimer;
+tapZone.addEventListener('click', ()=>{
+  clearTimeout(tapResetTimer);
+  tapResetTimer = setTimeout(()=>{
+    if(tapCount<5){ tapCount=0; dots.forEach(d=>d.classList.remove('on')); }
+  }, 2500);
+});
+
+// ---------- 4. BOOT ----------
+function boot(){
+  document.getElementById('userNameInput').value = userName;
+  document.getElementById('userNameInput').addEventListener('input', e=>{
+    userName = e.target.value; localStorage.setItem('pc_name', userName);
+  });
+  document.getElementById('rolePill').textContent = userRole === 'admin' ? 'Admin' : 'User';
+  document.getElementById('darkToggle').checked = localStorage.getItem('pc_dark')==='1';
+  applyDark(localStorage.getItem('pc_dark')==='1');
+  document.getElementById('darkToggle').addEventListener('change', e=>{
+    localStorage.setItem('pc_dark', e.target.checked?'1':'0');
+    applyDark(e.target.checked);
+  });
+  const savedTheme = localStorage.getItem('pc_theme') || '';
+  setTheme(savedTheme, true);
+  initFirebase();
+}
+
+function applyDark(on){
+  if(on) document.body.setAttribute('data-mode','dark');
+  else document.body.removeAttribute('data-mode');
+}
+function setTheme(t, silent){
+  if(t) document.body.setAttribute('data-theme', t);
+  else document.body.removeAttribute('data-theme');
+  localStorage.setItem('pc_theme', t);
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('active'));
+  const map = {'':'.sw-yellow','titanium':'.sw-titanium','crimson':'.sw-crimson'};
+  const el = document.querySelector(map[t]); if(el) el.classList.add('active');
+}
+
+// ---------- 5. TABS ----------
+function switchTab(name){
+  currentTab = name;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.getElementById('addLeadFab').style.display = name==='leads' ? 'flex' : 'none';
+}
+function openView(name){ switchTab(name); }
+
+// ---------- 6. LEADS: Firestore or local ----------
+function startLeadsListener(){
+  db.collection('leads').orderBy('createdAt','desc').onSnapshot(snap=>{
+    const prevCount = leads.length;
+    leads = [];
+    snap.forEach(doc=> leads.push({id:doc.id, ...doc.data()}));
+    renderLeads();
+    renderChatList();
+    const newOnes = leads.filter(l=>l.createdBy !== uid);
+    updateNotifBadge(newOnes.length);
+    if(leads.length > prevCount && prevCount !== 0){
+      const latest = leads[0];
+      if(latest.createdBy !== uid) showToast('New lead: '+latest.name+' ('+latest.bhk+')');
+    }
+  });
+}
+function loadLocalLeads(){
+  leads = JSON.parse(localStorage.getItem('pc_leads')||'[]');
+  renderLeads(); renderChatList();
+}
+function persistLocalLeads(){ localStorage.setItem('pc_leads', JSON.stringify(leads)); }
+
+function updateNotifBadge(n){
+  const badge = document.getElementById('notifBadge');
+  const unseen = Math.max(0, n - seenNotifCount);
+  if(unseen>0){ badge.style.display='flex'; badge.textContent = unseen>9?'9+':unseen; }
+  else badge.style.display='none';
+}
+document.getElementById('notifBtn').addEventListener('click', ()=>{
+  seenNotifCount = leads.filter(l=>l.createdBy!==uid).length;
+  localStorage.setItem('pc_seen', seenNotifCount);
+  updateNotifBadge(seenNotifCount);
+  switchTab('leads');
+});
+
+function openLeadModal(lead){
+  editingLeadId = lead ? lead.id : null;
+  document.getElementById('leadModalTitle').textContent = lead ? 'Edit lead' : 'New lead';
+  document.getElementById('fName').value = lead ? lead.name : '';
+  document.getElementById('fNumber').value = lead ? lead.number : '';
+  document.getElementById('fBhk').value = lead ? lead.bhk : '1 BHK';
+  document.getElementById('fStatus').value = lead ? lead.status : 'hot';
+  document.getElementById('fPayout').value = lead ? (lead.payout?'yes':'no') : 'no';
+  document.getElementById('fRemark').value = lead ? lead.remark : '';
+  document.getElementById('leadModalBackdrop').classList.add('show');
+}
+function closeLeadModal(){ document.getElementById('leadModalBackdrop').classList.remove('show'); }
+
+function saveLead(){
+  const name = document.getElementById('fName').value.trim();
+  const number = document.getElementById('fNumber').value.trim();
+  if(!name || !number){ showToast('Name and number required'); return; }
+  const data = {
+    name, number,
+    bhk: document.getElementById('fBhk').value,
+    status: document.getElementById('fStatus').value,
+    payout: document.getElementById('fPayout').value === 'yes',
+    remark: document.getElementById('fRemark').value.trim(),
+    createdBy: uid,
+    createdByName: userName || 'Unknown',
+    createdAt: Date.now()
+  };
+  if(localMode){
+    if(editingLeadId){
+      const idx = leads.findIndex(l=>l.id===editingLeadId);
+      leads[idx] = {...leads[idx], ...data, createdAt: leads[idx].createdAt};
+    } else {
+      data.id = 'l-'+Date.now();
+      leads.unshift(data);
+    }
+    persistLocalLeads(); renderLeads(); renderChatList();
+  } else {
+    if(editingLeadId){
+      db.collection('leads').doc(editingLeadId).update(data);
+    } else {
+      db.collection('leads').add(data);
+    }
+  }
+  closeLeadModal();
+}
+
+function renderLeads(){
+  const el = document.getElementById('leadsList');
+  if(leads.length===0){ el.innerHTML = '<div class="empty">No leads yet. Tap + to add one.</div>'; return; }
+  el.innerHTML = leads.map(l=>`
+    <div class="lead-card" onclick="openThread('${l.id}')">
+      <div class="lead-top">
+        <div>
+          <div class="lead-name">${esc(l.name)}</div>
+          <div class="lead-meta">${esc(l.number)} • ${esc(l.bhk)}</div>
+        </div>
+        <span class="status-chip status-${l.status}">${l.status}</span>
+      </div>
+      ${l.remark? `<div class="lead-remark">${esc(l.remark)}</div>` : ''}
+      <div class="lead-foot">
+        <span>by ${esc(l.createdByName||'—')}</span>
+        <span class="${l.payout?'payout-tag':''}">${l.payout? '✓ Payout received' : 'Payout pending'}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+// tap a card to edit via long-press substitute: double action — single tap opens chat, edit via small trick (tap name row twice quickly not needed) -> simplest: add edit inside thread header
+function editLead(id){
+  const lead = leads.find(l=>l.id===id);
+  openLeadModal(lead);
+}
+
+// ---------- 7. CHAT ----------
+function renderChatList(){
+  const el = document.getElementById('chatList');
+  if(leads.length===0){ el.innerHTML = '<div class="empty">Chats open automatically when you tap a lead.</div>'; return; }
+  el.innerHTML = leads.map(l=>`
+    <div class="chat-row" onclick="openThread('${l.id}')">
+      <div class="avatar">${esc(l.name.charAt(0).toUpperCase())}</div>
+      <div class="chat-info">
+        <div class="cn">${esc(l.name)}</div>
+        <div class="cm">${esc(l.bhk)} • ${l.status}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+let msgUnsub = null;
+function openThread(leadId){
+  activeLead = leads.find(l=>l.id===leadId);
+  if(!activeLead) return;
+  document.getElementById('threadName').textContent = activeLead.name;
+  document.getElementById('threadMeta').textContent = activeLead.number + ' • ' + activeLead.bhk;
+  document.getElementById('threadView').classList.add('show');
+  document.getElementById('threadMsgs').innerHTML = '';
+
+  if(!localMode){
+    if(msgUnsub) msgUnsub();
+    msgUnsub = db.collection('leads').doc(leadId).collection('messages').orderBy('ts','asc')
+      .onSnapshot(snap=>{
+        const box = document.getElementById('threadMsgs');
+        box.innerHTML = '';
+        snap.forEach(doc=>{
+          const m = doc.data();
+          box.innerHTML += `<div class="msg ${m.from===uid?'me':'them'}">${esc(m.text)}</div>`;
+        });
+        box.scrollTop = box.scrollHeight;
+      });
+  } else {
+    const msgs = JSON.parse(localStorage.getItem('pc_msgs_'+leadId) || '[]');
+    const box = document.getElementById('threadMsgs');
+    box.innerHTML = msgs.map(m=>`<div class="msg ${m.from===uid?'me':'them'}">${esc(m.text)}</div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+}
+function closeThread(){
+  document.getElementById('threadView').classList.remove('show');
+  if(msgUnsub){ msgUnsub(); msgUnsub=null; }
+}
+function sendMsg(){
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if(!text || !activeLead) return;
+  input.value = '';
+  if(localMode){
+    const key = 'pc_msgs_'+activeLead.id;
+    const msgs = JSON.parse(localStorage.getItem(key)||'[]');
+    msgs.push({from:uid, text, ts:Date.now()});
+    localStorage.setItem(key, JSON.stringify(msgs));
+    openThread(activeLead.id);
+  } else {
+    db.collection('leads').doc(activeLead.id).collection('messages').add({from:uid, text, ts:Date.now()});
+  }
+}
+
+// ---------- 8. UTIL ----------
+function esc(s){ return (s||'').toString().replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+</script>
+</body>
+</html>
