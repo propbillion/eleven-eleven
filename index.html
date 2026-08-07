@@ -144,7 +144,6 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 <div id="decoy">
   <img id="decoyImg" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Crect width='400' height='400' fill='%23222'/%3E%3Cellipse cx='200' cy='250' rx='120' ry='100' fill='%23A0764B'/%3E%3Cellipse cx='140' cy='160' rx='40' ry='70' fill='%23A0764B'/%3E%3Cellipse cx='260' cy='160' rx='40' ry='70' fill='%23A0764B'/%3E%3Ccircle cx='200' cy='220' r='75' fill='%23C79A63'/%3E%3Ccircle cx='175' cy='205' r='9' fill='%231a1a1a' id='eyeTarget'/%3E%3Ccircle cx='225' cy='205' r='9' fill='%231a1a1a'/%3E%3Cellipse cx='200' cy='240' rx='14' ry='10' fill='%231a1a1a'/%3E%3Cpath d='M200 250 Q180 270 165 260 M200 250 Q220 270 235 260' stroke='%231a1a1a' stroke-width='4' fill='none'/%3E%3C/svg%3E" draggable="false">
   <div class="cap">Gallery — 1 of 1</div>
-  <div class="tapzone" id="tapZone" style="left:calc(50% - 45px); top:calc(50% - 140px);"></div>
   <div class="dots" id="tapDots"><span></span><span></span><span></span><span></span><span></span></div>
 </div>
 
@@ -307,23 +306,21 @@ let editingLeadId = null;
 
 // ---------- 3. DECOY UNLOCK ----------
 let tapCount = 0;
-const tapZone = document.getElementById('tapZone');
+const tapZone = document.getElementById('decoyImg'); // whole photo is tappable now
 const dots = document.querySelectorAll('#tapDots span');
+let tapResetTimer;
 tapZone.addEventListener('click', ()=>{
   tapCount++;
   if(dots[tapCount-1]) dots[tapCount-1].classList.add('on');
+  clearTimeout(tapResetTimer);
   if(tapCount >= 5){
     document.getElementById('decoy').style.display = 'none';
     document.getElementById('app').classList.add('show');
     boot();
+    return;
   }
-});
-// reset dots if user pauses too long (extra obscurity, resets after 2.5s idle)
-let tapResetTimer;
-tapZone.addEventListener('click', ()=>{
-  clearTimeout(tapResetTimer);
   tapResetTimer = setTimeout(()=>{
-    if(tapCount<5){ tapCount=0; dots.forEach(d=>d.classList.remove('on')); }
+    tapCount=0; dots.forEach(d=>d.classList.remove('on'));
   }, 2500);
 });
 
