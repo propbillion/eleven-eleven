@@ -584,9 +584,17 @@ function renderLeads(){
         <span>by ${esc(l.createdByName||'—')} <span class="lead-date">• ${dateStr}</span></span>
         <span class="${l.payout?'payout-tag':''}">${l.payout? '✓ Payout received' : 'Payout pending'}</span>
       </div>
-      ${me.role==='admin' ? `<button class="copy-btn" style="margin-top:8px;" onclick="copyLead('${l.id}', event)">📋 Copy lead</button>` : ''}
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="copy-btn" onclick="openEditLead('${l.id}', event)">✏️ Edit</button>
+        ${me.role==='admin' ? `<button class="copy-btn" onclick="copyLead('${l.id}', event)">📋 Copy lead</button>` : ''}
+      </div>
     </div>
   `;}).join('');
+}
+function openEditLead(id, e){
+  if(e) e.stopPropagation();
+  const l = leads.find(x=>x.id===id);
+  if(l) openLeadModal(l);
 }
 function copyLead(id, e){
   if(e) e.stopPropagation();
