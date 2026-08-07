@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PropBillion Connect</title>
+<title>11-11</title>
 <link rel="icon" href="data:,">
 <style>
 :root{
@@ -30,6 +30,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; 
 
 /* ===================== LOGIN ===================== */
 #loginScreen{position:fixed; inset:0; background:var(--bg); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px;}
+#gameGate{position:fixed; inset:0; background:var(--bg); z-index:10000; display:flex; align-items:center; justify-content:center; padding:20px;}
 .login-card{width:100%; max-width:380px; background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:30px 26px; box-shadow:var(--shadow);}
 .login-card h1{font-size:22px; font-weight:800; margin-bottom:4px;}
 .login-card h1 span{color:var(--accent);}
@@ -162,10 +163,21 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 </head>
 <body>
 
+<!-- ===================== GAME GATE (security decoy) ===================== -->
+<div id="gameGate">
+  <div class="login-card" style="text-align:center;">
+    <div style="font-size:44px; margin-bottom:6px;">🎮</div>
+    <h1>Tower <span>Blocks</span></h1>
+    <div class="sub">A quick stacking game</div>
+    <button class="login-btn" onclick="playGame()">Play the Game</button>
+    <button class="btn-secondary" onclick="showToast('Coming soon')">Download the Game</button>
+  </div>
+</div>
+
 <!-- ===================== LOGIN ===================== -->
-<div id="loginScreen">
+<div id="loginScreen" style="display:none;">
   <div class="login-card">
-    <h1>Property<span>Connect</span></h1>
+    <h1>11-<span>11</span></h1>
     <div class="sub">Sign in to continue</div>
     <div class="user-select" id="userSelect">
       <div class="user-opt active" data-role="admin" data-name="Saurabh">Saurabh (Admin)</div>
@@ -180,7 +192,7 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 <!-- ===================== MAIN APP ===================== -->
 <div id="app">
   <header>
-    <h1>Property<span>Connect</span></h1>
+    <h1>11-<span>11</span></h1>
     <div class="hdr-actions">
       <button class="icon-btn" onclick="switchTab('settings')">⚙️</button>
       <button class="icon-btn" id="notifBtn">🔔<span class="badge" id="notifBadge" style="display:none">0</span></button>
@@ -190,13 +202,15 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
   <div class="tabs" id="tabsBar">
     <div class="tab active" data-tab="leads" onclick="switchTab('leads')">Leads</div>
     <div class="tab" data-tab="direct" onclick="switchTab('direct')">Direct Chat</div>
-    <div class="tab" data-tab="chats" onclick="switchTab('chats')">Lead Chats</div>
     <div class="tab admin-only" data-tab="team" onclick="switchTab('team')" style="display:none;">Team</div>
     <div class="tab" data-tab="settings" onclick="switchTab('settings')">Settings</div>
   </div>
 
   <main>
     <div class="view active" id="view-leads">
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button class="copy-btn admin-only" style="flex:1; display:none;" onclick="openBulkModal()">📅 Date-wise copy / Excel export</button>
+      </div>
       <div id="leadsList"><div class="empty">No leads yet. Tap + to add one.</div></div>
     </div>
 
@@ -206,13 +220,10 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
       </div>
     </div>
 
-    <div class="view" id="view-chats">
-      <div id="chatList"><div class="empty">Chats open automatically when you tap a lead.</div></div>
-    </div>
-
     <div class="view" id="view-team">
       <div style="padding:10px 0;">
         <div class="lead-card"><div class="lead-name">Saurabh — Admin</div><div class="lead-meta">Full access, all leads, team view</div></div>
+
         <div class="lead-card"><div class="lead-name">Rohit — User</div><div class="lead-meta">Lead entry, chat, calling</div></div>
       </div>
     </div>
@@ -357,7 +368,22 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<!-- ===================== BULK COPY / EXCEL MODAL ===================== -->
+<div class="modal-backdrop" id="bulkModalBackdrop">
+  <div class="modal">
+    <h2>Date-wise copy / Excel export</h2>
+    <div class="row2">
+      <div class="field"><label>From date</label><input type="date" id="bulkFrom"></div>
+      <div class="field"><label>To date</label><input type="date" id="bulkTo"></div>
+    </div>
+    <button class="btn-primary" onclick="bulkCopyLeads()">📋 Copy all (this range) to clipboard</button>
+    <button class="btn-primary" style="background:var(--success); color:#fff;" onclick="exportExcel()">📊 Download Excel</button>
+    <button class="btn-secondary" onclick="closeBulkModal()">Cancel</button>
+  </div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <script>
 /* =====================================================================
@@ -435,17 +461,19 @@ function logout(){
   localStorage.removeItem('pc_session');
   location.reload();
 }
-// auto-login if session exists
-(function checkSession(){
+// Game-gate: security decoy shown first. "Play the Game" reveals real login
+// (or auto-signs-in if a session is already saved on this device).
+function playGame(){
+  document.getElementById('gameGate').style.display = 'none';
   const saved = localStorage.getItem('pc_session');
   if(saved){
     me = JSON.parse(saved);
-    document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('app').classList.add('show');
-    window.addEventListener('DOMContentLoaded', boot);
-    if(document.readyState !== 'loading') boot();
+    boot();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
   }
-})();
+}
 
 // ---------- STATE ----------
 let leads = [];
@@ -489,12 +517,13 @@ function switchTab(name){
 }
 
 // ---------- LEADS ----------
+let missedCalls = [];
 function startLeadsListener(){
   db.collection('leads').orderBy('createdAt','desc').onSnapshot(snap=>{
     const prevCount = leads.length;
     leads = [];
     snap.forEach(doc=> leads.push({id:doc.id, ...doc.data()}));
-    renderLeads(); renderChatList();
+    renderLeads();
     const newOnes = leads.filter(l=>l.createdBy !== me.uid);
     updateNotifBadge(newOnes.length);
     if(leads.length > prevCount && prevCount !== 0){
@@ -502,18 +531,30 @@ function startLeadsListener(){
       if(latest.createdBy !== me.uid) showToast('New lead: '+latest.name+' ('+latest.bhk+')');
     }
   });
+  db.collection('calls').where('to','==', me.uid).where('status','==','missed').limit(20)
+    .onSnapshot(snap=>{
+      missedCalls = [];
+      snap.forEach(doc=> missedCalls.push(doc.data()));
+      missedCalls.sort((a,b)=> b.createdAt - a.createdAt);
+      updateNotifBadge(leads.filter(l=>l.createdBy!==me.uid).length);
+    });
 }
-function loadLocalLeads(){ leads = JSON.parse(localStorage.getItem('pc_leads')||'[]'); renderLeads(); renderChatList(); }
+function loadLocalLeads(){ leads = JSON.parse(localStorage.getItem('pc_leads')||'[]'); renderLeads(); }
 function persistLocalLeads(){ localStorage.setItem('pc_leads', JSON.stringify(leads)); }
 function updateNotifBadge(n){
   const badge = document.getElementById('notifBadge');
-  const unseen = Math.max(0, n - seenNotifCount);
+  const unseen = Math.max(0, n - seenNotifCount) + missedCalls.length;
   if(unseen>0){ badge.style.display='flex'; badge.textContent = unseen>9?'9+':unseen; } else badge.style.display='none';
 }
 document.getElementById('notifBtn').addEventListener('click', ()=>{
   seenNotifCount = leads.filter(l=>l.createdBy!==me.uid).length;
   localStorage.setItem('pc_seen', seenNotifCount);
-  updateNotifBadge(seenNotifCount);
+  if(missedCalls.length > 0){
+    const list = missedCalls.map(c=> `${c.fromName} — ${c.type} call — ${new Date(c.createdAt).toLocaleString('en-IN')}`).join('\n');
+    alert('Missed calls:\n\n' + list);
+    if(!localMode) missedCalls.forEach(async c=>{}); // seen state kept simple; calls stay listed until cleared by admin if needed
+  }
+  updateNotifBadge(0);
   switchTab('leads');
 });
 
@@ -538,6 +579,49 @@ function toggleSourceOthers(){
   document.getElementById('sourceOthersField').style.display = isOthers ? 'block' : 'none';
 }
 function closeLeadModal(){ document.getElementById('leadModalBackdrop').classList.remove('show'); }
+
+// ---------- BULK COPY / EXCEL EXPORT (admin-only, date range) ----------
+function openBulkModal(){
+  if(me.role !== 'admin'){ showToast('Admin only'); return; }
+  document.getElementById('bulkModalBackdrop').classList.add('show');
+}
+function closeBulkModal(){ document.getElementById('bulkModalBackdrop').classList.remove('show'); }
+function getFilteredLeadsByDate(){
+  const fromVal = document.getElementById('bulkFrom').value;
+  const toVal = document.getElementById('bulkTo').value;
+  if(!fromVal || !toVal){ showToast('Pick both dates'); return null; }
+  const from = new Date(fromVal + 'T00:00:00').getTime();
+  const to = new Date(toVal + 'T23:59:59').getTime();
+  const filtered = leads.filter(l=> l.createdAt >= from && l.createdAt <= to);
+  if(filtered.length === 0){ showToast('No leads in this range'); return null; }
+  return filtered;
+}
+function bulkCopyLeads(){
+  const filtered = getFilteredLeadsByDate();
+  if(!filtered) return;
+  // 3-line gap between leads so it's readable when pasted into WhatsApp etc.
+  const text = filtered.map(formatLeadCopyText).join('\n\n\n');
+  navigator.clipboard.writeText(text).then(()=>{ showToast(filtered.length + ' leads copied'); closeBulkModal(); });
+}
+function exportExcel(){
+  const filtered = getFilteredLeadsByDate();
+  if(!filtered) return;
+  const rows = filtered.map(l=>({
+    'Name': l.name, 'Number': l.number, 'BHK': l.bhk, 'Status': l.status,
+    'Source': l.source==='Others' ? (l.sourceOthers||'Others') : (l.source||''),
+    'Site Visit': l.visitType||'', 'Pitch the Project': l.pitchProject||'',
+    'Payout': l.payout ? 'Received' : 'Pending', 'Remark': l.remark||'',
+    'Added By': l.createdByName||'', 'Date': l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : ''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Leads');
+  const fromVal = document.getElementById('bulkFrom').value;
+  const toVal = document.getElementById('bulkTo').value;
+  XLSX.writeFile(wb, `PropBillion-Leads-${fromVal}-to-${toVal}.xlsx`);
+  showToast('Excel downloaded');
+  closeBulkModal();
+}
 function saveLead(){
   const name = document.getElementById('fName').value.trim();
   const number = document.getElementById('fNumber').value.trim();
@@ -557,7 +641,7 @@ function saveLead(){
   if(localMode){
     if(editingLeadId){ const idx = leads.findIndex(l=>l.id===editingLeadId); leads[idx] = {...leads[idx], ...data, createdAt: leads[idx].createdAt}; }
     else { data.id = 'l-'+Date.now(); leads.unshift(data); }
-    persistLocalLeads(); renderLeads(); renderChatList();
+    persistLocalLeads(); renderLeads();
   } else {
     if(editingLeadId) db.collection('leads').doc(editingLeadId).update(data);
     else db.collection('leads').add(data);
@@ -572,7 +656,7 @@ function renderLeads(){
     const sourceLabel = l.source === 'Others' ? (l.sourceOthers || 'Others') : (l.source || '');
     return `
     <div class="lead-card">
-      <div onclick="openLeadChat('${l.id}')">
+      <div>
         <div class="lead-top">
           <div><div class="lead-name">${esc(l.name)}</div><div class="lead-meta">${esc(l.number)} • ${esc(l.bhk)}</div></div>
           <span class="status-chip status-${l.status}">${l.status}</span>
@@ -596,23 +680,16 @@ function openEditLead(id, e){
   const l = leads.find(x=>x.id===id);
   if(l) openLeadModal(l);
 }
+// Shared formatter — used by single copy, bulk copy, and Excel export so the
+// text format stays identical everywhere. No field labels except Pitch Project.
+function formatLeadCopyText(l){
+  return `${l.name}\n${l.number}\n${l.bhk}\n${l.status}\n\n${l.remark||'-'}\n\nPitch the Project: ${l.pitchProject||'-'}`;
+}
 function copyLead(id, e){
   if(e) e.stopPropagation();
   const l = leads.find(x=>x.id===id);
   if(!l) return;
-  // Deliberately limited fields — source, visit type, payout, date are excluded per standing rule.
-  const text = `Name: ${l.name}\nNumber: ${l.number}\nBHK: ${l.bhk}\nStatus: ${l.status}\nRemark: ${l.remark||'-'}\nPitch the Project: ${l.pitchProject||'-'}`;
-  navigator.clipboard.writeText(text).then(()=> showToast('Lead copied'));
-}
-function renderChatList(){
-  const el = document.getElementById('chatList');
-  if(leads.length===0){ el.innerHTML = '<div class="empty">Chats open automatically when you tap a lead.</div>'; return; }
-  el.innerHTML = leads.map(l=>`
-    <div class="chat-row" onclick="openLeadChat('${l.id}')">
-      <div class="avatar">${esc(l.name.charAt(0).toUpperCase())}</div>
-      <div class="chat-info"><div class="cn">${esc(l.name)}</div><div class="cm">${esc(l.bhk)} • ${l.status}</div></div>
-    </div>
-  `).join('');
+  navigator.clipboard.writeText(formatLeadCopyText(l)).then(()=> showToast('Lead copied'));
 }
 
 // ---------- LEAD CHAT (per-lead, no calling here) ----------
@@ -713,7 +790,34 @@ function sendMsg(){
 // Signaling via Firestore: calls/{callId} holds offer/answer, subcollections hold ICE candidates.
 // STUN-only (no TURN) — works on most home/mobile networks, may fail on strict corporate NAT.
 const STUN_SERVERS = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-let pc = null, localStream = null, currentCallId = null, callTimer = null, isMuted = false;
+let pc = null, localStream = null, currentCallId = null, callTimer = null, isMuted = false, callConnected = false;
+
+// Ringtone — short beep loop built from a data URI so no external audio file
+// is needed. Works only while this tab is open in the browser (foreground or
+// background tab) — a truly closed-app ringtone (like a real phone call) needs
+// push notifications (FCM) with a service worker, which isn't set up here.
+const ringtoneAudio = new Audio("data:audio/wav;base64,UklGRmQ4AABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUA4AAAAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAJApNT+RNsYTg+f7xsbBY9oFBUAtzD/GM/AO8+LgxCPDkN4CCqow/z+qMAIKkN4jw+DE8+LwDsYzzD9ALQUFY9rGwfvGg+fGE5E2NT+QKQAAcNbLwG/JOux9GAU5Oj6dJfv6wNI0wDrMEPENHSA73TxwIf71Vs8BwFbP/vVwId08IDsNHRDxOsw0wMDS+/qdJTo+BTl9GDrsb8nLwHDWAACQKTU/kTbGE4Pn+8bGwWPaBQVALcw/xjPwDvPi4MQjw5DeAgqqMP8/qjACCpDeI8PgxPPi8A7GM8w/QC0FBWPaxsH7xoPnxhORNjU/kCkAAHDWy8BvyTrsfRgFOTo+nSX7+sDSNMA6zBDxDR0gO908cCH+9VbPAcBWz/71cCHdPCA7DR0Q8TrMNMDA0vv6nSU6PgU5fRg67G/Jy8Bw1gAAkCk1P5E2xhOD5/vGxsFj2gUFQC3MP8Yz8A7z4uDEI8OQ3gIKqjD/P6owAgqQ3iPD4MTz4vAOxjPMP0AtBQVj2sbB+8aD58YTkTY1P5ApAABw1svAb8k67H0YBTk6Pp0l+/rA0jTAOswQ8Q0dIDvdPHAh/vVWzwHAVs/+9XAh3TwgOw0dEPE6zDTAwNL7+p0lOj4FOX0YOuxvycvAcNYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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");
+ringtoneAudio.loop = true;
+let vibrateInterval = null;
+
+if('Notification' in window){ Notification.requestPermission(); }
+
+function ringStart(fromName, type){
+  ringtoneAudio.currentTime = 0;
+  ringtoneAudio.play().catch(()=>{}); // browsers may block autoplay until user has interacted with the page once
+  if(navigator.vibrate){
+    navigator.vibrate([500,300,500,300,500]);
+    vibrateInterval = setInterval(()=> navigator.vibrate([500,300,500,300,500]), 2000);
+  }
+  if('Notification' in window && Notification.permission === 'granted'){
+    new Notification('Incoming ' + type + ' call', { body: fromName + ' is calling', tag: 'incoming-call' });
+  }
+}
+function ringStop(){
+  ringtoneAudio.pause(); ringtoneAudio.currentTime = 0;
+  if(vibrateInterval){ clearInterval(vibrateInterval); vibrateInterval = null; }
+  if(navigator.vibrate) navigator.vibrate(0);
+}
 
 function listenForIncomingCalls(){
   if(localMode) return; // calling requires Firestore signaling
@@ -725,12 +829,22 @@ function listenForIncomingCalls(){
           currentCallId = doc.id;
           document.getElementById('incomingFrom').textContent = call.fromName + ' • ' + call.type;
           document.getElementById('incomingBanner').classList.add('show');
+          ringStart(call.fromName, call.type);
+        }
+      });
+      snap.docChanges().forEach(change=>{
+        if(change.type === 'removed' || change.doc.data().status !== 'ringing'){
+          if(change.doc.id === currentCallId){
+            document.getElementById('incomingBanner').classList.remove('show');
+            ringStop();
+          }
         }
       });
     });
 }
 async function startCall(type){
   if(localMode){ showToast('Calling needs Firebase connected (not local mode)'); return; }
+  callConnected = false;
   const otherAcc = ACCOUNTS[OTHER[me.role]];
   const callRef = db.collection('calls').doc();
   currentCallId = callRef.id;
@@ -743,7 +857,7 @@ async function startCall(type){
   localStream.getTracks().forEach(t=> pc.addTrack(t, localStream));
   const remoteStream = new MediaStream();
   document.getElementById('remoteVideo').srcObject = remoteStream;
-  pc.ontrack = e=> e.streams[0].getTracks().forEach(t=> remoteStream.addTrack(t));
+  pc.ontrack = e=> { e.streams[0].getTracks().forEach(t=> remoteStream.addTrack(t)); document.getElementById('remoteVideo').play().catch(()=>{}); };
   const callerCands = callRef.collection('callerCandidates');
   pc.onicecandidate = e=> { if(e.candidate) callerCands.add(e.candidate.toJSON()); };
   const offer = await pc.createOffer();
@@ -756,6 +870,7 @@ async function startCall(type){
     if(data.status === 'accepted' && data.answer && pc.currentRemoteDescription===null){
       pc.setRemoteDescription(new RTCSessionDescription(data.answer));
       document.getElementById('callStatus').textContent = 'Connected';
+      callConnected = true;
     }
     if(data.status === 'declined' || data.status === 'ended'){ endCall(true); }
   });
@@ -765,6 +880,7 @@ async function startCall(type){
 }
 async function acceptCall(){
   document.getElementById('incomingBanner').classList.remove('show');
+  ringStop();
   const callRef = db.collection('calls').doc(currentCallId);
   const snap = await callRef.get();
   const call = snap.data();
@@ -777,13 +893,14 @@ async function acceptCall(){
   localStream.getTracks().forEach(t=> pc.addTrack(t, localStream));
   const remoteStream = new MediaStream();
   document.getElementById('remoteVideo').srcObject = remoteStream;
-  pc.ontrack = e=> e.streams[0].getTracks().forEach(t=> remoteStream.addTrack(t));
+  pc.ontrack = e=> { e.streams[0].getTracks().forEach(t=> remoteStream.addTrack(t)); document.getElementById('remoteVideo').play().catch(()=>{}); };
   const calleeCands = callRef.collection('calleeCandidates');
   pc.onicecandidate = e=> { if(e.candidate) calleeCands.add(e.candidate.toJSON()); };
   await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
   await callRef.update({ status:'accepted', answer:{type:answer.type, sdp:answer.sdp} });
+  callConnected = true;
   showCallScreen(call.fromName, 'Connected');
   callRef.collection('callerCandidates').onSnapshot(snap=>{
     snap.docChanges().forEach(change=>{ if(change.type==='added') pc.addIceCandidate(new RTCIceCandidate(change.doc.data())); });
@@ -792,15 +909,23 @@ async function acceptCall(){
 }
 function declineCall(){
   document.getElementById('incomingBanner').classList.remove('show');
-  if(currentCallId) db.collection('calls').doc(currentCallId).update({status:'declined'});
+  ringStop();
+  if(currentCallId) db.collection('calls').doc(currentCallId).update({status:'missed'});
   currentCallId = null;
 }
 function endCall(fromRemote){
-  if(currentCallId && !fromRemote) db.collection('calls').doc(currentCallId).update({status:'ended'});
+  ringStop();
+  if(currentCallId && !fromRemote){
+    // If the call was never answered, mark it missed (powers the notification bell)
+    // instead of just "ended".
+    db.collection('calls').doc(currentCallId).update({status: callConnected ? 'ended' : 'missed'});
+  }
   if(pc){ pc.close(); pc = null; }
   if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream = null; }
   document.getElementById('callScreen').classList.remove('show');
+  document.getElementById('incomingBanner').classList.remove('show');
   currentCallId = null;
+  callConnected = false;
 }
 function showCallScreen(name, status){
   document.getElementById('callWithName').textContent = name;
