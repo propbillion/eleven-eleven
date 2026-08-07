@@ -291,6 +291,15 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
       <label>Specify source</label>
       <input id="fSourceOthers" placeholder="e.g. Newspaper ad, hoarding, etc.">
     </div>
+    <div class="field"><label>Konsa project pitch karna chahiye aapke hisaab se</label>
+      <select id="fPitchProject">
+        <option value="Lodha Hinjewadi">Lodha Hinjewadi</option>
+        <option value="Godrej Hinjewadi">Godrej Hinjewadi</option>
+        <option value="Sahil Hinjewadi">Sahil Hinjewadi</option>
+        <option value="Kohinoor Hinjewadi Central Park">Kohinoor Hinjewadi Central Park</option>
+        <option value="Global Inspiria Hinjewadi">Global Inspiria Hinjewadi</option>
+      </select>
+    </div>
     <div class="field">
       <label>Remark</label>
       <div class="notes-row">
@@ -520,6 +529,7 @@ function openLeadModal(lead){
   document.getElementById('fSource').value = lead ? (lead.source || 'Direct') : 'Direct';
   document.getElementById('fSourceOthers').value = lead ? (lead.sourceOthers || '') : '';
   document.getElementById('fVisitType').value = lead ? (lead.visitType || 'Alone') : 'Alone';
+  document.getElementById('fPitchProject').value = lead ? (lead.pitchProject || 'Lodha Hinjewadi') : 'Lodha Hinjewadi';
   toggleSourceOthers();
   document.getElementById('leadModalBackdrop').classList.add('show');
 }
@@ -541,6 +551,7 @@ function saveLead(){
     source: document.getElementById('fSource').value,
     sourceOthers: document.getElementById('fSourceOthers').value.trim(),
     visitType: document.getElementById('fVisitType').value,
+    pitchProject: document.getElementById('fPitchProject').value,
     createdBy: me.uid, createdByName: me.name, createdAt: Date.now()
   };
   if(localMode){
@@ -581,10 +592,9 @@ function copyLead(id, e){
   if(e) e.stopPropagation();
   const l = leads.find(x=>x.id===id);
   if(!l) return;
-  const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : '';
-  // Source is deliberately excluded from the copied text, per standing rule.
-  const text = `Name: ${l.name}\nNumber: ${l.number}\nBHK: ${l.bhk}\nStatus: ${l.status}\nVisit: ${l.visitType||'-'}\nPayout: ${l.payout?'Received':'Pending'}\nRemark: ${l.remark||'-'}\nSaved: ${dateStr}`;
-  navigator.clipboard.writeText(text).then(()=> showToast('Lead copied (source excluded)'));
+  // Deliberately limited fields — source, visit type, payout, date are excluded per standing rule.
+  const text = `Name: ${l.name}\nNumber: ${l.number}\nBHK: ${l.bhk}\nStatus: ${l.status}\nRemark: ${l.remark||'-'}\nPitch the Project: ${l.pitchProject||'-'}`;
+  navigator.clipboard.writeText(text).then(()=> showToast('Lead copied'));
 }
 function renderChatList(){
   const el = document.getElementById('chatList');
