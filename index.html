@@ -78,7 +78,7 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 .lead-foot{display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:11px; color:var(--text-dim);}
 .payout-tag{font-weight:700; color:var(--success);}
 
-.fab{position:fixed; right:18px; bottom:18px; width:54px; height:54px; border-radius:50%; background:var(--accent); color:var(--accent-ink); border:none; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.25); cursor:pointer; z-index:20;}
+.fab{position:fixed; right:18px; bottom:18px; width:54px; height:54px; border-radius:50%; background:var(--accent); color:var(--accent-ink); border:none; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.25); cursor:pointer; z-index:20; display:flex; align-items:center; justify-content:center; padding:0; line-height:1;}
 .fab:active{transform:scale(.92);}
 
 .modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:flex-end; justify-content:center; z-index:100;}
@@ -119,7 +119,7 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 #callScreen.show{display:flex;}
 #callScreen video{width:100%; height:100%; object-fit:cover; position:absolute; inset:0;}
 #remoteVideo{background:#111;}
-#localVideo{position:absolute; width:110px; height:150px; right:16px; top:50px; border-radius:14px; object-fit:cover; border:2px solid rgba(255,255,255,.3); z-index:2;}
+#callScreen video#localVideo{position:absolute; width:110px; height:150px; right:16px; top:50px; inset:auto; border-radius:14px; object-fit:cover; border:2px solid rgba(255,255,255,.3); z-index:5;}
 .call-info{position:relative; z-index:2; text-align:center; margin-top:-140px;}
 .call-info .cn{font-size:22px; font-weight:700; margin-bottom:6px;}
 .call-info .cs{font-size:13px; opacity:.7;}
@@ -142,7 +142,20 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
 .sw-crimson{background:linear-gradient(135deg,#D4AF37,#120A0C);}
 .role-pill{font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; background:var(--surface2); border:1px solid var(--border);}
 
-.empty{text-align:center; color:var(--text-dim); font-size:13px; padding:40px 20px;}
+.msg-wrap{display:flex; flex-direction:column; max-width:75%;}
+.msg-wrap.me{align-self:flex-end; align-items:flex-end;}
+.msg-wrap.them{align-self:flex-start; align-items:flex-start;}
+.msg{padding:9px 13px; border-radius:16px; font-size:14px; line-height:1.4;}
+.msg.me{background:var(--accent); color:var(--accent-ink); border-bottom-right-radius:4px;}
+.msg.them{background:var(--surface2); border:1px solid var(--border); border-bottom-left-radius:4px;}
+.msg-time{font-size:10.5px; color:var(--text-dim); margin-top:3px; padding:0 4px;}
+.mic-btn{width:34px; height:34px; border-radius:50%; background:var(--accent); color:var(--accent-ink); border:none; font-size:15px; cursor:pointer; flex-shrink:0;}
+.mic-btn.recording{background:var(--danger); color:#fff; animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.5;}}
+.notes-row{display:flex; gap:8px; align-items:flex-start;}
+.notes-row textarea{flex:1;}
+.copy-btn{background:var(--surface2); border:1px solid var(--border); color:var(--text); font-size:11px; font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer;}
+.lead-date{font-size:10.5px; color:var(--text-dim);}
 .toast{position:fixed; top:14px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 18px; border-radius:12px; font-size:13px; font-weight:600; z-index:500; opacity:0; transition:opacity .3s; pointer-events:none;}
 .toast.show{opacity:1;}
 </style>
@@ -254,7 +267,37 @@ main{flex:1; overflow:hidden; display:flex; flex-direction:column;}
         <select id="fPayout"><option value="no">No</option><option value="yes">Yes</option></select>
       </div>
     </div>
-    <div class="field"><label>Remark</label><textarea id="fRemark" placeholder="Notes about this lead..."></textarea></div>
+    <div class="row2">
+      <div class="field"><label>Source</label>
+        <select id="fSource" onchange="toggleSourceOthers()">
+          <option value="Channel Partner">Channel Partner</option>
+          <option value="Direct">Direct</option>
+          <option value="Pre-sales">Pre-sales</option>
+          <option value="Reference">Reference</option>
+          <option value="Others">Others</option>
+        </select>
+      </div>
+      <div class="field"><label>Site visit — came with</label>
+        <select id="fVisitType">
+          <option value="Alone">Alone</option>
+          <option value="With Family">With Family</option>
+          <option value="With Friends">With Friends</option>
+          <option value="With Spouse">With Spouse</option>
+          <option value="With Colleagues">With Colleagues</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" id="sourceOthersField" style="display:none;">
+      <label>Specify source</label>
+      <input id="fSourceOthers" placeholder="e.g. Newspaper ad, hoarding, etc.">
+    </div>
+    <div class="field">
+      <label>Remark</label>
+      <div class="notes-row">
+        <textarea id="fRemark" placeholder="Notes about this lead... or tap mic to speak"></textarea>
+        <button type="button" class="mic-btn" id="micBtn" onclick="toggleVoiceNote()">🎤</button>
+      </div>
+    </div>
     <button class="btn-primary" onclick="saveLead()">Save lead</button>
     <button class="btn-secondary" onclick="closeLeadModal()">Cancel</button>
   </div>
@@ -474,7 +517,15 @@ function openLeadModal(lead){
   document.getElementById('fStatus').value = lead ? lead.status : 'hot';
   document.getElementById('fPayout').value = lead ? (lead.payout?'yes':'no') : 'no';
   document.getElementById('fRemark').value = lead ? lead.remark : '';
+  document.getElementById('fSource').value = lead ? (lead.source || 'Direct') : 'Direct';
+  document.getElementById('fSourceOthers').value = lead ? (lead.sourceOthers || '') : '';
+  document.getElementById('fVisitType').value = lead ? (lead.visitType || 'Alone') : 'Alone';
+  toggleSourceOthers();
   document.getElementById('leadModalBackdrop').classList.add('show');
+}
+function toggleSourceOthers(){
+  const isOthers = document.getElementById('fSource').value === 'Others';
+  document.getElementById('sourceOthersField').style.display = isOthers ? 'block' : 'none';
 }
 function closeLeadModal(){ document.getElementById('leadModalBackdrop').classList.remove('show'); }
 function saveLead(){
@@ -487,6 +538,9 @@ function saveLead(){
     status: document.getElementById('fStatus').value,
     payout: document.getElementById('fPayout').value === 'yes',
     remark: document.getElementById('fRemark').value.trim(),
+    source: document.getElementById('fSource').value,
+    sourceOthers: document.getElementById('fSourceOthers').value.trim(),
+    visitType: document.getElementById('fVisitType').value,
     createdBy: me.uid, createdByName: me.name, createdAt: Date.now()
   };
   if(localMode){
@@ -502,19 +556,35 @@ function saveLead(){
 function renderLeads(){
   const el = document.getElementById('leadsList');
   if(leads.length===0){ el.innerHTML = '<div class="empty">No leads yet. Tap + to add one.</div>'; return; }
-  el.innerHTML = leads.map(l=>`
-    <div class="lead-card" onclick="openLeadChat('${l.id}')">
-      <div class="lead-top">
-        <div><div class="lead-name">${esc(l.name)}</div><div class="lead-meta">${esc(l.number)} • ${esc(l.bhk)}</div></div>
-        <span class="status-chip status-${l.status}">${l.status}</span>
+  el.innerHTML = leads.map(l=>{
+    const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+    const sourceLabel = l.source === 'Others' ? (l.sourceOthers || 'Others') : (l.source || '');
+    return `
+    <div class="lead-card">
+      <div onclick="openLeadChat('${l.id}')">
+        <div class="lead-top">
+          <div><div class="lead-name">${esc(l.name)}</div><div class="lead-meta">${esc(l.number)} • ${esc(l.bhk)}</div></div>
+          <span class="status-chip status-${l.status}">${l.status}</span>
+        </div>
+        ${l.remark? `<div class="lead-remark">${esc(l.remark)}</div>` : ''}
+        <div class="lead-meta" style="margin-top:6px;">${sourceLabel ? 'Source: '+esc(sourceLabel)+' • ' : ''}${l.visitType ? esc(l.visitType) : ''}</div>
       </div>
-      ${l.remark? `<div class="lead-remark">${esc(l.remark)}</div>` : ''}
       <div class="lead-foot">
-        <span>by ${esc(l.createdByName||'—')}</span>
+        <span>by ${esc(l.createdByName||'—')} <span class="lead-date">• ${dateStr}</span></span>
         <span class="${l.payout?'payout-tag':''}">${l.payout? '✓ Payout received' : 'Payout pending'}</span>
       </div>
+      ${me.role==='admin' ? `<button class="copy-btn" style="margin-top:8px;" onclick="copyLead('${l.id}', event)">📋 Copy lead</button>` : ''}
     </div>
-  `).join('');
+  `;}).join('');
+}
+function copyLead(id, e){
+  if(e) e.stopPropagation();
+  const l = leads.find(x=>x.id===id);
+  if(!l) return;
+  const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN') : '';
+  // Source is deliberately excluded from the copied text, per standing rule.
+  const text = `Name: ${l.name}\nNumber: ${l.number}\nBHK: ${l.bhk}\nStatus: ${l.status}\nVisit: ${l.visitType||'-'}\nPayout: ${l.payout?'Received':'Pending'}\nRemark: ${l.remark||'-'}\nSaved: ${dateStr}`;
+  navigator.clipboard.writeText(text).then(()=> showToast('Lead copied (source excluded)'));
 }
 function renderChatList(){
   const el = document.getElementById('chatList');
@@ -544,13 +614,13 @@ function openLeadChat(leadId){
     if(msgUnsub) msgUnsub();
     msgUnsub = db.collection('leads').doc(leadId).collection('messages').orderBy('ts','asc').onSnapshot(snap=>{
       const box = document.getElementById('threadMsgs'); box.innerHTML = '';
-      snap.forEach(doc=>{ const m = doc.data(); box.innerHTML += `<div class="msg ${m.from===me.uid?'me':'them'}">${esc(m.text)}</div>`; });
+      snap.forEach(doc=>{ const m = doc.data(); box.innerHTML += renderMsgBubble(m); });
       box.scrollTop = box.scrollHeight;
     });
   } else {
     const msgs = JSON.parse(localStorage.getItem('pc_msgs_'+leadId) || '[]');
     const box = document.getElementById('threadMsgs');
-    box.innerHTML = msgs.map(m=>`<div class="msg ${m.from===me.uid?'me':'them'}">${esc(m.text)}</div>`).join('');
+    box.innerHTML = msgs.map(m=>renderMsgBubble(m)).join('');
     box.scrollTop = box.scrollHeight;
   }
 }
@@ -571,15 +641,20 @@ function openDirectThread(){
     if(msgUnsub) msgUnsub();
     msgUnsub = db.collection('directChats').doc(DIRECT_THREAD_ID).collection('messages').orderBy('ts','asc').onSnapshot(snap=>{
       const box = document.getElementById('threadMsgs'); box.innerHTML = '';
-      snap.forEach(doc=>{ const m = doc.data(); box.innerHTML += `<div class="msg ${m.from===me.uid?'me':'them'}">${esc(m.text)}</div>`; });
+      snap.forEach(doc=>{ const m = doc.data(); box.innerHTML += renderMsgBubble(m); });
       box.scrollTop = box.scrollHeight;
     });
   } else {
     const msgs = JSON.parse(localStorage.getItem('pc_direct_msgs') || '[]');
     const box = document.getElementById('threadMsgs');
-    box.innerHTML = msgs.map(m=>`<div class="msg ${m.from===me.uid?'me':'them'}">${esc(m.text)}</div>`).join('');
+    box.innerHTML = msgs.map(m=>renderMsgBubble(m)).join('');
     box.scrollTop = box.scrollHeight;
   }
+}
+function renderMsgBubble(m){
+  const side = m.from===me.uid ? 'me' : 'them';
+  const timeStr = m.ts ? new Date(m.ts).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) : '';
+  return `<div class="msg-wrap ${side}"><div class="msg ${side}">${esc(m.text)}</div><div class="msg-time">${timeStr}</div></div>`;
 }
 function startDirectChatListener(){
   // keeps a lightweight badge-free listener alive so unread state could be added later; currently a no-op beyond ensuring collection exists on first message
@@ -719,6 +794,41 @@ function toggleMute(){
   isMuted = !isMuted;
   localStream.getAudioTracks().forEach(t=> t.enabled = !isMuted);
   document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🎤';
+}
+
+// ---------- VOICE NOTE (live transcription via Web Speech API) ----------
+// Note: works in Chrome-based browsers only, needs an internet connection
+// (recognition runs through the browser's speech service). Safari/Firefox
+// don't support this API — mic button will show an error toast there.
+let recognition = null, isRecording = false;
+function toggleVoiceNote(){
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRec){ showToast('Voice input not supported in this browser'); return; }
+  const micBtn = document.getElementById('micBtn');
+  const remarkBox = document.getElementById('fRemark');
+  if(isRecording){
+    recognition.stop();
+    return;
+  }
+  recognition = new SpeechRec();
+  recognition.lang = 'en-IN';
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  const startingText = remarkBox.value ? remarkBox.value + ' ' : '';
+  recognition.onstart = ()=>{ isRecording = true; micBtn.classList.add('recording'); micBtn.textContent = '⏺'; };
+  recognition.onresult = (e)=>{
+    let finalText = '';
+    for(let i=0; i<e.results.length; i++){ finalText += e.results[i][0].transcript + ' '; }
+    remarkBox.value = startingText + finalText.trim();
+  };
+  recognition.onerror = ()=>{ showToast('Voice input error — try again'); stopRecording(); };
+  recognition.onend = ()=>{ stopRecording(); };
+  recognition.start();
+}
+function stopRecording(){
+  isRecording = false;
+  const micBtn = document.getElementById('micBtn');
+  micBtn.classList.remove('recording'); micBtn.textContent = '🎤';
 }
 
 // ---------- UTIL ----------
