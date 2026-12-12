@@ -417,6 +417,7 @@ function initFirebase(){
     if(firebaseConfig.apiKey === "YOUR_API_KEY") throw new Error("not configured");
     firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
+    try{ db.enablePersistence({synchronizeTabs:true}); }catch(e){} // serve cached data instantly, sync in background
     auth = firebase.auth();
     auth.signInAnonymously().then(()=>{
       fbUid = me.uid; // use our fixed account uid as the app-level identity for data ownership
@@ -495,6 +496,7 @@ function boot(){
     applyDark(e.target.checked);
   });
   setTheme(localStorage.getItem('pc_theme') || '');
+  loadLocalLeads(); // instant paint from last-known cache, no blank/loading wait
   initFirebase();
 }
 function applyDark(on){ if(on) document.body.setAttribute('data-mode','dark'); else document.body.removeAttribute('data-mode'); }
@@ -524,6 +526,7 @@ function startLeadsListener(){
     leads = [];
     snap.forEach(doc=> leads.push({id:doc.id, ...doc.data()}));
     renderLeads();
+    persistLocalLeads(); // keep cache fresh so next app-open paints instantly
     const newOnes = leads.filter(l=>l.createdBy !== me.uid);
     updateNotifBadge(newOnes.length);
     if(leads.length > prevCount && prevCount !== 0){
