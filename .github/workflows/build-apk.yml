@@ -61,3 +61,15 @@ jobs:
           name: 1111-debug-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Publish APK as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cp android-app/android/app/build/outputs/apk/debug/app-debug.apk 1111.apk
+          TAG="apk-build-${{ github.run_number }}"
+          gh release create "$TAG" 1111.apk \
+            --repo "${{ github.repository }}" \
+            --title "1111 APK build #${{ github.run_number }}" \
+            --notes "Auto-built debug APK of the 1111 web app."
